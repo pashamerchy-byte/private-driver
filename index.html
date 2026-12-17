@@ -382,6 +382,7 @@
       border: 1px solid var(--line);
       display: flex;
       flex-direction: column;
+      cursor: pointer;
       transition: border-color 0.25s ease, transform 0.25s ease;
     }
     .car-card:hover {
@@ -544,6 +545,109 @@
       line-height: 1.7;
     }
     .catalog-note strong { color: var(--text); font-weight: 600; }
+
+    /* Car details modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0,0,0,0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .modal.open { display: flex; }
+    .modal-dialog {
+      position: relative;
+      width: min(760px, 100%);
+      max-height: calc(100vh - 48px);
+      overflow-y: auto;
+      background: #0d0d0d;
+      border: 1px solid var(--line-light);
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 3;
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10,10,10,0.78);
+      border: 1px solid rgba(255,255,255,0.18);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      line-height: 1;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+    .modal-close:hover { border-color: var(--accent); color: var(--accent); }
+    .modal-media {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #1a1a1a;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-media img { width: 100%; height: 100%; object-fit: cover; }
+    .modal-body { padding: 32px; }
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-title {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1;
+      text-transform: uppercase;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+    }
+    .modal-price {
+      font-size: 26px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .modal-price span {
+      display: block;
+      margin-top: 4px;
+      font-size: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .modal-specs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 22px 0;
+    }
+    .modal-text {
+      margin: 0 0 24px;
+      color: #c9c9c5;
+      font-size: 14px;
+      line-height: 1.75;
+    }
+    .modal-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .modal-actions .btn-primary, .modal-actions .btn-secondary { min-width: 0; }
+
     /* Services */
     .services {
       background: var(--bg-soft);
@@ -870,6 +974,10 @@
       .calc-grid { grid-template-columns: 1fr; }
       .calc-result { grid-column: auto; }
       .calc-box { padding: 24px 20px; }
+      .modal { padding: 12px; }
+      .modal-body { padding: 24px 20px; }
+      .modal-specs { grid-template-columns: 1fr; gap: 14px; }
+      .modal-actions .btn-primary, .modal-actions .btn-secondary { width: 100%; }
       .booking-form { padding: 24px 20px; }
       .section-head { flex-direction: column; align-items: flex-start; }
       .contact-grid { grid-template-columns: 1fr; }
@@ -1308,6 +1416,32 @@
   </div>
 </footer>
 
+<!-- CAR DETAILS MODAL -->
+<div class="modal" id="carModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-dialog" id="modalDialog">
+    <button class="modal-close" id="modalClose" aria-label="Закрыть">×</button>
+    <div class="modal-media">
+      <img id="modalImage" src="" alt="">
+    </div>
+    <div class="modal-body">
+      <div class="modal-top">
+        <div>
+          <h3 class="modal-title" id="modalTitle">BMW X5</h3>
+          <div class="modal-sub mono" id="modalSub" style="margin-top:10px;font-size:12px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;"></div>
+        </div>
+        <div class="modal-price" id="modalPrice">от 90 BYN<span>за час</span></div>
+      </div>
+      <div class="modal-specs" id="modalSpecs"></div>
+      <div class="modal-tags" id="modalTags"></div>
+      <p class="modal-text" id="modalText"></p>
+      <div class="modal-actions">
+        <button class="btn-primary" id="modalBook">Забронировать этот авто →</button>
+        <button class="btn-secondary" id="modalBack">Назад к автопарку</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   (function () {
     // Mobile menu
@@ -1324,13 +1458,95 @@
     var track = document.getElementById('marqueeTrack');
     track.innerHTML += track.innerHTML;
 
-    // Pre-fill car from card buttons
+    // Pre-fill car in booking form
     var carSelect = document.getElementById('fCar');
+    function bookCar(car) {
+      carSelect.value = car;
+      document.getElementById('booking').scrollIntoView({ behavior: 'smooth' });
+    }
+
     document.querySelectorAll('.btn-book').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        carSelect.value = btn.getAttribute('data-car');
-        document.getElementById('booking').scrollIntoView({ behavior: 'smooth' });
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        bookCar(btn.getAttribute('data-car'));
       });
+    });
+
+    // Car details modal
+    var modal = document.getElementById('carModal');
+    var modalImage = document.getElementById('modalImage');
+    var modalTitle = document.getElementById('modalTitle');
+    var modalSub = document.getElementById('modalSub');
+    var modalPrice = document.getElementById('modalPrice');
+    var modalSpecs = document.getElementById('modalSpecs');
+    var modalTags = document.getElementById('modalTags');
+    var modalText = document.getElementById('modalText');
+    var modalBook = document.getElementById('modalBook');
+    var activeCar = '';
+
+    var carDescriptions = {
+      'BMW X5': 'Уверенный SUV для деловых поездок, встреч в аэропорту и межгородских маршрутов. Просторный салон, вместительный багажник и спокойная динамика — комфортно для пассажиров и их вещей.',
+      'Tesla Model 3': 'Тихий современный седан для города и деловых встреч. Электрическая установка даёт плавный ход и минимальный шум в салоне — удобно, когда важны концентрация и стиль.'
+    };
+
+    function openModal(card) {
+      var img = card.querySelector('.car-media img');
+      activeCar = card.querySelector('.btn-book').getAttribute('data-car');
+
+      modalImage.src = img ? img.src : '';
+      modalImage.alt = img ? img.alt : '';
+      modalTitle.textContent = card.querySelector('.car-name').textContent;
+      modalSub.textContent = card.querySelector('.car-sub').textContent;
+      modalPrice.innerHTML = card.querySelector('.car-price-value').textContent + '<span>' + card.querySelector('.car-price-label').textContent + '</span>';
+
+      modalSpecs.innerHTML = '';
+      card.querySelectorAll('.car-specs > div').forEach(function (spec) {
+        var item = document.createElement('div');
+        item.innerHTML = '<div class="spec-label">' + spec.querySelector('.spec-label').textContent + '</div><div class="spec-value">' + spec.querySelector('.spec-value').textContent + '</div>';
+        modalSpecs.appendChild(item);
+      });
+
+      modalTags.innerHTML = '';
+      card.querySelectorAll('.tag').forEach(function (tag) {
+        var span = document.createElement('span');
+        span.className = 'tag';
+        span.textContent = tag.textContent;
+        modalTags.appendChild(span);
+      });
+
+      modalText.textContent = carDescriptions[modalTitle.textContent] || 'Премиальный автомобиль для комфортных поездок по Гродно и Беларуси.';
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      modal.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.car-card').forEach(function (card) {
+      card.addEventListener('click', function () { openModal(card); });
+      var details = card.querySelector('.btn-details');
+      if (details) {
+        details.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openModal(card);
+        });
+      }
+    });
+
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    document.getElementById('modalBack').addEventListener('click', closeModal);
+    modalBook.addEventListener('click', function () {
+      closeModal();
+      bookCar(activeCar);
+    });
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
     });
 
     // Price calculator
