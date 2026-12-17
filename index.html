@@ -637,6 +637,52 @@
       background: var(--bg);
       border-bottom: 1px solid var(--line);
     }
+    .calculator {
+      border-bottom: 1px solid var(--line);
+      background: #0c0c0c;
+    }
+    .calc-box {
+      border: 1px solid var(--line-light);
+      background: #0d0d0d;
+      padding: 32px;
+    }
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+      align-items: end;
+    }
+    .calc-result {
+      border-left: 1px solid var(--line-light);
+      padding-left: 24px;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .calc-result-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .calc-result-value {
+      font-size: 34px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .calc-note {
+      margin: 20px 0 0;
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
     .reservation::before {
       content: "";
       position: absolute;
@@ -806,6 +852,8 @@
       .hero-side { display: none; }
       .services-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .reservation-grid { grid-template-columns: 1fr; gap: 40px; }
+      .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .calc-result { border-left: 0; border-top: 1px solid var(--line-light); padding: 18px 0 0; grid-column: 1 / -1; }
     }
     @media (max-width: 720px) {
       .container, .header-inner, .hero-content { width: calc(100% - 32px); }
@@ -818,6 +866,9 @@
       .steps-grid { grid-template-columns: 1fr; gap: 32px; }
       .services-grid { grid-template-columns: 1fr; }
       .form-grid { grid-template-columns: 1fr; }
+      .calc-grid { grid-template-columns: 1fr; }
+      .calc-result { grid-column: auto; }
+      .calc-box { padding: 24px 20px; }
       .booking-form { padding: 24px 20px; }
       .section-head { flex-direction: column; align-items: flex-start; }
       .contact-grid { grid-template-columns: 1fr; }
@@ -837,6 +888,7 @@
       <a href="#catalog">Автопарк</a>
       <a href="#services">Услуги</a>
       <a href="#steps">Как это работает</a>
+      <a href="#calculator">Калькулятор</a>
       <a href="#booking">Резервация</a>
       <a href="#contacts">Контакты</a>
     </nav>
@@ -849,6 +901,7 @@
     <a href="#catalog">Автопарк</a>
     <a href="#services">Услуги</a>
     <a href="#steps">Как это работает</a>
+    <a href="#calculator">Калькулятор</a>
     <a href="#booking">Резервация</a>
     <a href="#contacts">Контакты</a>
   </div>
@@ -1086,6 +1139,48 @@
   </div>
 </section>
 
+<!-- CALCULATOR -->
+<section class="calculator" id="calculator">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <div class="section-label" data-num="04 /">Калькулятор</div>
+        <h2 class="section-title">ПРИМЕРНАЯ<br>СТОИМОСТЬ</h2>
+      </div>
+      <p class="section-desc">
+        Рассчитайте ориентировочную цену поездки за несколько секунд. Точная сумма фиксируется после уточнения маршрута.
+      </p>
+    </div>
+
+    <div class="calc-box">
+      <div class="calc-grid">
+        <div>
+          <label for="calcCar">Автомобиль</label>
+          <select id="calcCar">
+            <option value="bmw">BMW X5 G05 — 90 BYN/час</option>
+            <option value="tesla">Tesla Model 3 — 80 BYN/час</option>
+          </select>
+        </div>
+        <div>
+          <label for="calcHours">Количество часов</label>
+          <input id="calcHours" type="number" min="1" max="24" value="2">
+        </div>
+        <div>
+          <label for="calcKm">Расстояние, км</label>
+          <input id="calcKm" type="number" min="0" max="2000" value="30">
+        </div>
+        <div class="calc-result">
+          <div class="calc-result-label">Итого ориентировочно</div>
+          <div class="calc-result-value" id="calcResult">255 BYN</div>
+        </div>
+      </div>
+      <p class="calc-note">
+        Расчёт: почасовая ставка + 1,5 BYN за км свыше 20 км. Минимум — 2 часа. Ожидание, парковка и платные дороги не учитываются.
+      </p>
+    </div>
+  </div>
+</section>
+
 <!-- RESERVATION -->
 <section class="reservation" id="booking">
   <div class="container">
@@ -1238,6 +1333,25 @@
         document.getElementById('booking').scrollIntoView({ behavior: 'smooth' });
       });
     });
+
+    // Price calculator
+    var calcCar = document.getElementById('calcCar');
+    var calcHours = document.getElementById('calcHours');
+    var calcKm = document.getElementById('calcKm');
+    var calcResult = document.getElementById('calcResult');
+
+    function updateCalc() {
+      var rate = calcCar.value === 'tesla' ? 80 : 90;
+      var hours = Math.min(24, Math.max(1, parseFloat(calcHours.value) || 1));
+      var km = Math.min(2000, Math.max(0, parseFloat(calcKm.value) || 0));
+      var billableKm = Math.max(0, km - 20);
+      var total = Math.round(hours * rate + billableKm * 1.5);
+      calcResult.textContent = total + ' BYN';
+    }
+    calcCar.addEventListener('change', updateCalc);
+    calcHours.addEventListener('input', updateCalc);
+    calcKm.addEventListener('input', updateCalc);
+    updateCalc();
 
     // Minimum date = today
     var dateInput = document.getElementById('fDate');
